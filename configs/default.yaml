@@ -1,0 +1,69 @@
+# configs/default.yaml
+# ESM2 Protein Function Classifier — default configuration
+# Override any value via CLI:  --model.esm_model facebook/esm2_t30_150M_UR50D
+
+# ── NCBI / Data collection ────────────────────────────────────────────────────
+data:
+  email: "your.email@example.com"     # Required by NCBI Entrez
+  max_proteins: 250                   # Per class; increase for better results
+  min_seq_len: 50
+  max_seq_len: 500
+  cache_path: "data/protein_data.csv" # Reuse fetched data across runs
+  # Protein functional classes to classify.
+  # Each string is searched in the Swiss-Prot "Function" field.
+  function_classes:
+    - "kinase"
+    - "transcription factor"
+    - "protease"
+
+  # Train / val / test split fractions
+  train_frac: 0.70
+  val_frac:   0.15
+  test_frac:  0.15
+  seed: 42
+
+# ── Model ─────────────────────────────────────────────────────────────────────
+model:
+  # ESM-2 backbone options (larger = slower but better):
+  #   facebook/esm2_t6_8M_UR50D     —   8M params  (fastest, good for testing)
+  #   facebook/esm2_t12_35M_UR50D   —  35M params  (recommended default)
+  #   facebook/esm2_t30_150M_UR50D  — 150M params  (best quality, needs ~12 GB VRAM)
+  #   facebook/esm2_t33_650M_UR50D  — 650M params  (research grade)
+  esm_model: "facebook/esm2_t12_35M_UR50D"
+  max_token_len: 512
+
+  # Classification head
+  classifier_hidden: 128
+  dropout: 0.3
+
+  # Pooling strategy for sequence representation
+  # "cls"  — use the [CLS] token embedding (fast, standard)
+  # "mean" — average all non-padding token embeddings (often better for long seqs)
+  pooling: "cls"
+
+  # Fine-tuning mode
+  # "frozen"   — freeze all ESM-2 layers, train only the head (fast, less data needed)
+  # "partial"  — unfreeze the last N transformer layers + head (better with >500 seqs/class)
+  # "full"     — unfreeze all ESM-2 layers (needs large dataset + high VRAM)
+  finetune_mode: "frozen"
+  unfreeze_last_n_layers: 2          # used only when finetune_mode = "partial"
+
+# ── Training ──────────────────────────────────────────────────────────────────
+training:
+  epochs: 15
+  batch_size: 8
+  learning_rate: 1.0e-3
+  weight_decay: 1.0e-4
+  patience: 4                        # early stopping patience (val loss)
+  max_norm: 1.0                      # gradient clipping
+  num_workers: 0
+
+  # Learning rate for unfrozen ESM-2 layers (used in partial/full mode)
+  # Keep this much smaller than head LR to avoid catastrophic forgetting
+  backbone_lr: 1.0e-5
+
+# ── Output ────────────────────────────────────────────────────────────────────
+output:
+  results_dir: "results"
+  checkpoint:  "results/best_model.pt"
+  label_encoder: "results/label_encoder.pkl"
